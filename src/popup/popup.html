@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Arbitrip Helper</title>
+    <link rel="stylesheet" href="./popup.css">
+  </head>
+  <body>
+    <main>
+      <header class="brand-header">
+        <span class="brand-mark" aria-hidden="true"><img src="../../assets/icons/icon-48.png" alt=""></span>
+        <div>
+          <h1>Arbitrip Helper</h1>
+          <p>English and Hebrew replies</p>
+        </div>
+      </header>
+      <dl>
+        <div>
+          <dt>Provider</dt>
+          <dd id="provider">Claude</dd>
+        </div>
+        <div>
+          <dt>Local rewrites</dt>
+          <dd id="localRewrites">0</dd>
+        </div>
+        <div>
+          <dt>LLM rewrites</dt>
+          <dd id="llmRewrites">0</dd>
+        </div>
+        <div>
+          <dt>Monthly quota used</dt>
+          <dd id="budget">0%</dd>
+        </div>
+      </dl>
+      <button id="options" type="button">Open options</button>
+    </main>
+    <script type="module" src="./popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,252 @@
+:root {
+  color-scheme: light;
+  --arbitrip-navy: #12323b;
+  --arbitrip-teal: #087f78;
+  --arbitrip-teal-dark: #056a64;
+  --arbitrip-coral: #ff6f59;
+  --arbitrip-ink: #172b33;
+  --arbitrip-muted: #5d737b;
+  --arbitrip-line: rgba(190, 210, 206, 0.86);
+  --arbitrip-line-strong: rgba(20, 51, 63, 0.14);
+  --arbitrip-mint: #e8f6f2;
+  --arbitrip-page: #f6faf9;
+  --arbitrip-surface: #ffffff;
+  --arbitrip-surface-raised: rgba(255, 255, 255, 0.78);
+  --arbitrip-soft-hover: rgba(8, 127, 120, 0.09);
+  --arbitrip-shadow: rgba(20, 51, 63, 0.1);
+  --arbitrip-focus: rgba(255, 111, 89, 0.32);
+  --arbitrip-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --arbitrip-navy: #e5fbf8;
+  --arbitrip-teal: #20b9ad;
+  --arbitrip-teal-dark: #54d4ca;
+  --arbitrip-coral: #ff8a74;
+  --arbitrip-ink: #edf7f5;
+  --arbitrip-muted: #9fb8b4;
+  --arbitrip-line: rgba(61, 103, 106, 0.78);
+  --arbitrip-line-strong: rgba(229, 251, 248, 0.14);
+  --arbitrip-mint: #123b3c;
+  --arbitrip-page: #09191d;
+  --arbitrip-surface: #10282d;
+  --arbitrip-surface-raised: rgba(16, 40, 45, 0.78);
+  --arbitrip-soft-hover: rgba(32, 185, 173, 0.14);
+  --arbitrip-shadow: rgba(0, 0, 0, 0.34);
+  --arbitrip-focus: rgba(255, 138, 116, 0.38);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --arbitrip-navy: #e5fbf8;
+    --arbitrip-teal: #20b9ad;
+    --arbitrip-teal-dark: #54d4ca;
+    --arbitrip-coral: #ff8a74;
+    --arbitrip-ink: #edf7f5;
+    --arbitrip-muted: #9fb8b4;
+    --arbitrip-line: rgba(61, 103, 106, 0.78);
+    --arbitrip-line-strong: rgba(229, 251, 248, 0.14);
+    --arbitrip-mint: #123b3c;
+    --arbitrip-page: #09191d;
+    --arbitrip-surface: #10282d;
+    --arbitrip-surface-raised: rgba(16, 40, 45, 0.78);
+    --arbitrip-soft-hover: rgba(32, 185, 173, 0.14);
+    --arbitrip-shadow: rgba(0, 0, 0, 0.34);
+    --arbitrip-focus: rgba(255, 138, 116, 0.38);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 312px;
+  margin: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 127, 120, 0.11), transparent 112px),
+    var(--arbitrip-page);
+  color: var(--arbitrip-ink);
+  font: 13px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: 0;
+}
+
+main {
+  padding: 16px;
+}
+
+.brand-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  margin: 0 0 16px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--arbitrip-line);
+}
+
+.brand-mark {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border: 1px solid var(--arbitrip-line);
+  border-radius: 8px;
+  background: var(--arbitrip-surface);
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 8px 20px var(--arbitrip-shadow);
+}
+
+.brand-mark img {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+h1 {
+  margin: 0;
+  color: var(--arbitrip-navy);
+  font-size: 16px;
+  line-height: 1.15;
+}
+
+.brand-header p {
+  margin: 2px 0 0;
+  color: var(--arbitrip-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+dl {
+  margin: 0 0 16px;
+  border: 1px solid var(--arbitrip-line);
+  border-radius: 12px;
+  background: var(--arbitrip-surface-raised);
+  box-shadow: 0 8px 22px var(--arbitrip-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  overflow: hidden;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+:root[data-theme="dark"] dl {
+  box-shadow: 0 8px 22px var(--arbitrip-shadow), inset 0 1px 0 rgba(229, 251, 248, 0.04);
+}
+
+dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--arbitrip-line);
+  transition: background 140ms var(--arbitrip-ease);
+}
+
+dl div:hover {
+  background: var(--arbitrip-soft-hover);
+}
+
+dl div:last-child {
+  border-bottom: 0;
+}
+
+dt {
+  color: var(--arbitrip-muted);
+  white-space: nowrap;
+}
+
+dd {
+  max-width: 142px;
+  margin: 0;
+  color: var(--arbitrip-navy);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+#provider {
+  color: var(--arbitrip-teal);
+}
+
+#budget {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background:
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--arbitrip-teal) 14%, var(--arbitrip-mint)),
+      var(--arbitrip-mint));
+  color: var(--arbitrip-teal-dark);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--arbitrip-teal) 28%, var(--arbitrip-line-strong)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 2px 6px color-mix(in srgb, var(--arbitrip-teal) 18%, transparent);
+}
+
+:root[data-theme="dark"] #budget {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--arbitrip-teal) 36%, var(--arbitrip-line-strong)),
+    inset 0 1px 0 rgba(229, 251, 248, 0.06),
+    0 2px 6px rgba(0, 0, 0, 0.24);
+}
+
+button {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--arbitrip-teal), var(--arbitrip-teal-dark));
+  color: #ffffff;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow:
+    0 10px 22px rgba(8, 127, 120, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: background 140ms var(--arbitrip-ease), border-color 140ms var(--arbitrip-ease), box-shadow 160ms var(--arbitrip-ease), transform 140ms var(--arbitrip-ease);
+}
+
+button:hover {
+  background: linear-gradient(135deg, var(--arbitrip-teal-dark), var(--arbitrip-teal));
+  box-shadow:
+    0 14px 28px rgba(8, 127, 120, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transform: translateY(-1px) scale(1.01);
+}
+
+button:active {
+  box-shadow:
+    0 5px 12px rgba(8, 127, 120, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transform: translateY(0) scale(1);
+}
+
+button:focus-visible {
+  outline: 3px solid var(--arbitrip-focus);
+  outline-offset: 2px;
+  box-shadow:
+    0 14px 28px rgba(8, 127, 120, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 0 6px color-mix(in srgb, var(--arbitrip-focus) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  dl div {
+    transition: none;
+  }
+
+  button:hover,
+  button:active {
+    transform: none;
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "Arbitrip Zendesk Writing Helper",
+  "description": "Kind, clear, Arbitrip-aligned reply optimization for Zendesk support agents.",
+  "version": "0.1.0",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": [
+    "https://arbitrip-support.zendesk.com/*",
+    "https://api.anthropic.com/*",
+    "https://ipapi.co/*"
+  ],
+  "background": {
+    "service_worker": "src/background/background.js",
+    "type": "module"
+  },
+  "icons": {
+    "16": "assets/icons/icon-16.png",
+    "32": "assets/icons/icon-32.png",
+    "48": "assets/icons/icon-48.png",
+    "128": "assets/icons/icon-128.png"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://api.anthropic.com https://ipapi.co"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://arbitrip-support.zendesk.com/*"],
+      "js": ["src/content/content.js"],
+      "css": ["src/content/content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["assets/icons/icon-48.png"],
+      "matches": ["https://arbitrip-support.zendesk.com/*"]
+    }
+  ],
+  "options_page": "src/options/options.html",
+  "action": {
+    "default_title": "Arbitrip Writing Helper",
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "assets/icons/icon-16.png",
+      "32": "assets/icons/icon-32.png",
+      "48": "assets/icons/icon-48.png",
+      "128": "assets/icons/icon-128.png"
+    }
+  },
+  "commands": {
+    "optimize-reply": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y"
+      },
+      "description": "Optimize the active Zendesk reply"
+    }
+  }
+}
