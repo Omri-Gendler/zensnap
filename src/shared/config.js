@@ -3,8 +3,8 @@ export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-4-7";
 
 // Shared corrections API (Render). Replace both values after deploy.
 // TEAM_API_KEY is shown in the Render dashboard → Environment.
-export const CORRECTIONS_API_BASE_URL = "https://YOUR-SERVICE.onrender.com";
-export const CORRECTIONS_API_KEY = "REPLACE_WITH_RENDER_TEAM_API_KEY";
+export const CORRECTIONS_API_BASE_URL = "https://arbitrip-corrections-api.onrender.com";
+export const CORRECTIONS_API_KEY = "4+Y8GqcAUTK3QOHbfhiyEYkL520rRGinjETFkYe86Ns=";
 
 export const DEFAULT_SETTINGS = {
   anthropicModel: DEFAULT_ANTHROPIC_MODEL,

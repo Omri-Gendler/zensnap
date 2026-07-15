@@ -45,17 +45,24 @@ the browser.
 
 ## Behavior at a glance
 
-- The polish pillar attaches to detected Zendesk **public-reply** composers.
-  Internal notes and side conversations are intentionally ignored.
+- The polish pillar attaches to Zendesk **public replies**, **internal notes**,
+  and **side conversations**.
+- Before polishing, the extension scrapes visible ticket / side-conversation
+  text and passes it as context so rewrites stay specific (e.g. gluten-free
+  breakfast, not a vague "request was sent").
+- On internal notes, **Suggest note** drafts a Hebrew ops note from the open
+  main thread + side conversation. Vague "נשלחה בקשה למלון" without naming
+  *which* request is rejected.
 - Short, low-risk drafts (≤ 18 words, no risk markers, no numbers/emails) are
-  rewritten locally with no LLM call.
+  rewritten locally with no LLM call. Internal notes, side conversations, and
+  drafts with scraped ticket context always use the LLM when connected.
 - Longer drafts route automatically across **Haiku → Sonnet → Opus** based on
   word count and risk-flag count. The agent never picks a model.
 - The preview is draggable, supports Apply / Rephrase / Cancel, auto-detects
   Hebrew vs English (RTL on the textarea only), and switches the spell-check
   dictionary live as the user types.
-- A pre-send gate intercepts the Zendesk Send button on unpolished drafts and
-  offers Polish now / Send as-is.
+- A pre-send gate intercepts the Zendesk Send button on unpolished **public**
+  drafts and offers Polish now / Send as-is.
 
 ## Quota & cap
 

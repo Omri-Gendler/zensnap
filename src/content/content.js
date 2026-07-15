@@ -1,3 +1,6 @@
+import { classifyComposerContext } from "../shared/zendeskSafety.js";
+import { extractTicketContextFromDocument } from "../shared/ticketContext.js";
+
 let activeEditor = null;
 let lastOriginalText = "";
 let pendingRewrite = null;
@@ -18,31 +21,6 @@ const SEND_LABEL_PATTERN = /\b(submit|send|reply|publish|update ticket|submit as
 const SEND_LABEL_PATTERN_HE = /(שלח|שליחה|פרסם|פרסום|עדכן)/u;
 
 const HEBREW_LETTER_PATTERN = /[\u0590-\u05ff]/u;
-
-const INTERNAL_NOTE_PATTERNS = [
-  /\binternal\s+(note|comment|reply)\b/u,
-  /\bprivate\s+(note|comment)\b/u,
-  /\bside\s+conversation\b/u,
-  /\bnote\s+editor\b/u,
-  /\binternal[_-]?note\b/u
-];
-
-const PUBLIC_REPLY_PATTERNS = [
-  /\bpublic\s+(reply|comment)\b/u,
-  /\breply\s+to\s+(customer|requester|user)\b/u,
-  /\bcustomer\s+reply\b/u,
-  /\bemail\s+reply\b/u,
-  /\bchannel\s*:\s*email\b/u,
-  /\brequester\b/u
-];
-
-const COMPOSER_FALLBACK_PATTERNS = [
-  /\bcomposer\b/u,
-  /\bcomment\s+editor\b/u,
-  /\brich\s+text\s+editor\b/u,
-  /\btextbox\b/u,
-  /\breply\s+editor\b/u
-];
 
 const toolbar = createToolbar();
 const preview = createPreview();
@@ -93,7 +71,7 @@ function handleFocusIn(event) {
   }
 
   const editor = findEditor(event.target);
-  if (!editor || !isLikelyPublicReply(editor)) {
+  if (!editor || !isSupportedComposer(editor)) {
     hideToolbar();
     return;
   }
@@ -102,6 +80,7 @@ function handleFocusIn(event) {
   toolbar.hidden = false;
   applyTextDirection(activeEditor, getEditorText(activeEditor));
   applyProviderStateToToolbar();
+  updateToolbarForComposer();
   positionToolbar();
 }
 
@@ -111,11 +90,11 @@ function handleDocumentPointerDown(event) {
   }
 
   const editor = findEditor(event.target);
-  if (editor && editor === activeEditor && isLikelyPublicReply(editor)) {
+  if (editor && editor === activeEditor && isSupportedComposer(editor)) {
     return;
   }
 
-  if (!editor || !isLikelyPublicReply(editor)) {
+  if (!editor || !isSupportedComposer(editor)) {
     hideToolbar();
   }
 }
@@ -144,13 +123,17 @@ function isEditable(element) {
   return element.getAttribute("role") === "textbox" && element.isContentEditable;
 }
 
-function isLikelyPublicReply(editor) {
+function isSupportedComposer(editor) {
   if (!location.href.startsWith("https://arbitrip-support.zendesk.com/")) {
     return false;
   }
 
+  return getComposerClassification(editor).isSupported;
+}
+
+function getComposerClassification(editor) {
   const context = getNearbyText(editor).toLowerCase();
-  return classifyComposerContext(context, location.pathname).isPublicReply;
+  return classifyComposerContext(context, location.pathname);
 }
 
 function isHelperElement(target) {
@@ -161,7 +144,7 @@ function isActiveComposerAvailable() {
   return Boolean(
     activeEditor &&
     document.contains(activeEditor) &&
-    isLikelyPublicReply(activeEditor)
+    isSupportedComposer(activeEditor)
   );
 }
 
@@ -170,44 +153,6 @@ function hideToolbar() {
   pendingRewrite = null;
   toolbar.hidden = true;
   preview.container.hidden = true;
-}
-
-function classifyComposerContext(contextText, pathname) {
-  const context = normalizeContext(contextText);
-
-  if (INTERNAL_NOTE_PATTERNS.some((pattern) => pattern.test(context))) {
-    return {
-      isPublicReply: false,
-      reason: "Internal note signal found."
-    };
-  }
-
-  if (PUBLIC_REPLY_PATTERNS.some((pattern) => pattern.test(context))) {
-    return {
-      isPublicReply: true,
-      reason: "Public reply signal found."
-    };
-  }
-
-  if (pathname.includes("/tickets/") && COMPOSER_FALLBACK_PATTERNS.some((pattern) => pattern.test(context))) {
-    return {
-      isPublicReply: true,
-      reason: "Ticket composer fallback."
-    };
-  }
-
-  return {
-    isPublicReply: false,
-    reason: "Not a ticket editor."
-  };
-}
-
-function normalizeContext(contextText) {
-  return String(contextText || "")
-    .toLowerCase()
-    .replace(/[_-]+/gu, " ")
-    .replace(/\s+/gu, " ")
-    .trim();
 }
 
 function getNearbyText(editor) {
@@ -554,6 +499,7 @@ function createToolbar() {
     <span class="arbitrip-helper-identity" data-tooltip="Arbitrip AI"><span class="arbitrip-helper-brand" aria-label="Arbitrip AI" tabindex="0"><img src="${logoUrl}" alt=""></span></span>
     <span class="arbitrip-helper-status" data-state="idle"><span class="arbitrip-helper-progress" aria-hidden="true"></span><span class="arbitrip-helper-status-text">Ready</span></span>
     <span class="arbitrip-helper-tooltip" data-tooltip="Polish reply"><button type="button" class="arbitrip-helper-primary" data-mode="optimize"><span aria-hidden="true">✦</span><span>Polish</span></button></span>
+    <span class="arbitrip-helper-tooltip" data-tooltip="Draft note from ticket + side conversation"><button type="button" data-mode="suggest_note" data-note-only hidden><span aria-hidden="true">✎</span><span>Suggest note</span></button></span>
     <button type="button" data-action="undo">Undo</button>
   `;
 
@@ -965,8 +911,9 @@ async function optimizeActive(mode) {
 
   const text = getEditorText(activeEditor);
   applyTextDirection(activeEditor, text);
+  const isSuggestNote = mode === "suggest_note";
 
-  if (!text.trim()) {
+  if (!text.trim() && !isSuggestNote) {
     setStatus("Empty", "idle");
     return;
   }
@@ -977,7 +924,7 @@ async function optimizeActive(mode) {
   try {
     try {
       const status = await chrome.runtime.sendMessage({ type: "GET_PROVIDER_STATUS" });
-      const isLikelyLocal = text.trim().split(/\s+/u).length <= 12;
+      const isLikelyLocal = !isSuggestNote && text.trim().split(/\s+/u).length <= 12;
       if (!status?.providerStatus?.anthropic?.connected && !isLikelyLocal) {
         setStatus("Setup", "error");
         lastOriginalText = text;
@@ -988,28 +935,52 @@ async function optimizeActive(mode) {
       // Network/messaging error. Fall through and let the optimize call surface the real problem.
     }
 
-    setStatus("Polishing", "loading");
+    setStatus(isSuggestNote ? "Drafting note" : "Polishing", "loading");
 
     // Pre-configure the gender toggle from the draft so its value is
     // available to send with the polish call. The toggle stays hidden for
-    // non-Hebrew drafts.
+    // non-Hebrew drafts / notes.
     configureGenderToggleFromDraft(text);
 
     try {
+      const composerKind = isSuggestNote
+        ? "internal_note"
+        : (getComposerClassification(activeEditor).kind || "public_reply");
+      const ticketContext = extractTicketContextFromDocument(document, {
+        activeEditor,
+        draftText: text
+      });
+      console.info("[Arbitrip] ticket context", {
+        chars: ticketContext.charCount,
+        hasMain: ticketContext.hasMain,
+        hasSide: ticketContext.hasSide,
+        hasBookingDetails: ticketContext.hasBookingDetails,
+        bookingIds: ticketContext.bookingIds
+      });
       const response = await chrome.runtime.sendMessage({
         type: "OPTIMIZE_DRAFT",
         text,
-        mode,
-        addresseeGenderOverride: getSelectedAddresseeGender()
+        mode: isSuggestNote ? "suggest_note" : mode,
+        addresseeGenderOverride: getSelectedAddresseeGender(),
+        composerKind,
+        ticketContext
       });
 
       if (!response?.ok) {
         throw new Error(response?.error || "Optimization failed.");
       }
 
-      pendingRewrite = response.result;
+      pendingRewrite = {
+        ...response.result,
+        ticketContextMeta: {
+          chars: ticketContext.charCount,
+          hasMain: ticketContext.hasMain,
+          hasSide: ticketContext.hasSide,
+          hasBookingDetails: ticketContext.hasBookingDetails
+        }
+      };
       lastOriginalText = text;
-      showPreview(response.result);
+      showPreview(pendingRewrite);
       if (response.result?.capReached) {
         setStatus("Cap reached", "error");
       } else if (response.result?.degraded) {
@@ -1023,6 +994,19 @@ async function optimizeActive(mode) {
     }
   } finally {
     setBusy(false);
+  }
+}
+
+function updateToolbarForComposer() {
+  const noteOnly = toolbar.querySelectorAll("[data-note-only]");
+  const kind = activeEditor ? getComposerClassification(activeEditor).kind : "unsupported";
+  const showNote = kind === "internal_note";
+  for (const el of noteOnly) {
+    const control = el.closest(".arbitrip-helper-tooltip") || el;
+    control.hidden = !showNote;
+    if (el instanceof HTMLElement) {
+      el.hidden = !showNote;
+    }
   }
 }
 
@@ -1055,10 +1039,30 @@ function showPreview(result) {
   const budget = typeof result.budgetPercentUsed === "number"
     ? ` Monthly quota used: ${result.budgetPercentUsed}%.`
     : "";
-  preview.meta.textContent = `${result.summary || ""}${flags}${model}${budget}`;
+  const ctxMeta = result.ticketContextMeta || pendingRewrite?.ticketContextMeta;
+  const contextHint = ctxMeta
+    ? ` Context: ${ctxMeta.chars || 0} chars${ctxMeta.hasMain ? " · main" : ""}${ctxMeta.hasSide ? " · side" : ""}${ctxMeta.hasBookingDetails ? " · booking" : ""}${!ctxMeta.hasMain && !ctxMeta.hasSide ? " · none (open side panel + main thread)" : ""}.`
+    : "";
+  preview.meta.textContent = `${result.summary || ""}${flags}${model}${budget}${contextHint}`;
   preview.container.hidden = false;
+  updateApplyButtonLabel();
   positionPreview();
   preview.textarea.focus();
+}
+
+function updateApplyButtonLabel() {
+  const applyBtn = preview.container.querySelector("[data-action='apply'] span:last-child");
+  if (!applyBtn) {
+    return;
+  }
+  const kind = activeEditor ? getComposerClassification(activeEditor).kind : "public_reply";
+  if (kind === "internal_note") {
+    applyBtn.textContent = "Apply to note";
+  } else if (kind === "side_conversation") {
+    applyBtn.textContent = "Apply to message";
+  } else {
+    applyBtn.textContent = "Apply to reply";
+  }
 }
 
 function showError(message) {
@@ -1267,7 +1271,13 @@ function findSendTrigger(target) {
 
 function shouldGateSendForCurrentEditor() {
   const editor = activeEditor && document.contains(activeEditor) ? activeEditor : findFocusedEditor();
-  if (!editor || !isLikelyPublicReply(editor)) {
+  if (!editor) {
+    return false;
+  }
+
+  // Pre-send polish gate is for customer-facing public replies only.
+  const classification = getComposerClassification(editor);
+  if (!classification.isSupported || classification.kind !== "public_reply") {
     return false;
   }
 
@@ -1363,20 +1373,42 @@ async function rephrasePreview() {
   setStatus("Rephrasing", "loading");
 
   try {
+    const composerKind = getComposerClassification(activeEditor).kind || "public_reply";
+    const ticketContext = extractTicketContextFromDocument(document, {
+      activeEditor,
+      draftText: source
+    });
+    console.info("[Arbitrip] ticket context", {
+      chars: ticketContext.charCount,
+      hasMain: ticketContext.hasMain,
+      hasSide: ticketContext.hasSide,
+      hasBookingDetails: ticketContext.hasBookingDetails,
+      bookingIds: ticketContext.bookingIds
+    });
     const response = await chrome.runtime.sendMessage({
       type: "OPTIMIZE_DRAFT",
       text: source,
       mode: "rephrase",
       previousRewrittenText,
-      addresseeGenderOverride
+      addresseeGenderOverride,
+      composerKind,
+      ticketContext
     });
 
     if (!response?.ok) {
       throw new Error(response?.error || "Rephrase failed.");
     }
 
-    pendingRewrite = response.result;
-    showPreview(response.result);
+    pendingRewrite = {
+      ...response.result,
+      ticketContextMeta: {
+        chars: ticketContext.charCount,
+        hasMain: ticketContext.hasMain,
+        hasSide: ticketContext.hasSide,
+        hasBookingDetails: ticketContext.hasBookingDetails
+      }
+    };
+    showPreview(pendingRewrite);
     if (response.result?.capReached) {
       setStatus("Cap reached", "error");
     } else if (response.result?.degraded) {

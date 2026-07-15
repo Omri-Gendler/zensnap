@@ -28,6 +28,7 @@
       "matches": ["https://arbitrip-support.zendesk.com/*"],
       "js": ["src/content/content.js"],
       "css": ["src/content/content.css"],
+      "type": "module",
       "run_at": "document_idle"
     }
   ],

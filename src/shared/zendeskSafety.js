@@ -1,9 +1,14 @@
 export const INTERNAL_NOTE_PATTERNS = [
   /\binternal\s+(note|comment|reply)\b/u,
   /\bprivate\s+(note|comment)\b/u,
-  /\bside\s+conversation\b/u,
   /\bnote\s+editor\b/u,
-  /\binternal[_-]?note\b/u
+  /\binternal[_-]?note\b/u,
+  /\bהערה\s+פנימית\b/u
+];
+
+export const SIDE_CONVERSATION_PATTERNS = [
+  /\bside\s+conversation\b/u,
+  /\bside[_-]?conversation\b/u
 ];
 
 export const PUBLIC_REPLY_PATTERNS = [
@@ -23,32 +28,53 @@ export const COMPOSER_FALLBACK_PATTERNS = [
   /\breply\s+editor\b/u
 ];
 
+/**
+ * Classify the focused Zendesk composer.
+ * Returns kind: public_reply | internal_note | side_conversation | unsupported
+ */
 export function classifyComposerContext(contextText, pathname) {
   const context = normalizeContext(contextText);
 
   if (INTERNAL_NOTE_PATTERNS.some((pattern) => pattern.test(context))) {
     return {
+      kind: "internal_note",
       isPublicReply: false,
+      isSupported: true,
       reason: "Internal note signal found."
+    };
+  }
+
+  if (SIDE_CONVERSATION_PATTERNS.some((pattern) => pattern.test(context))) {
+    return {
+      kind: "side_conversation",
+      isPublicReply: false,
+      isSupported: true,
+      reason: "Side conversation signal found."
     };
   }
 
   if (PUBLIC_REPLY_PATTERNS.some((pattern) => pattern.test(context))) {
     return {
+      kind: "public_reply",
       isPublicReply: true,
+      isSupported: true,
       reason: "Public reply signal found."
     };
   }
 
   if (pathname.includes("/tickets/") && COMPOSER_FALLBACK_PATTERNS.some((pattern) => pattern.test(context))) {
     return {
+      kind: "public_reply",
       isPublicReply: true,
+      isSupported: true,
       reason: "Ticket composer fallback."
     };
   }
 
   return {
+    kind: "unsupported",
     isPublicReply: false,
+    isSupported: false,
     reason: "Not a ticket editor."
   };
 }

@@ -12,6 +12,7 @@ import { selectClaudeModelForDraft } from "../shared/modelRouting.js";
 import { analyzeDraft } from "../shared/recommendation.js";
 import { getOperatorRegion } from "../shared/operatorRegion.js";
 import { buildRewritePrompt, parseProviderJson, temperatureForMode } from "../shared/prompt.js";
+import { hasUsableTicketContext, isVagueInternalNote } from "../shared/noteQuality.js";
 import { validateAnthropicCredential } from "../shared/providerValidation.js";
 import {
   clearSessionCredential,
@@ -126,9 +127,35 @@ chrome.commands.onCommand.addListener(async (command) => {
   }
 });
 
-async function optimizeDraft({ text, mode = "optimize", previousRewrittenText, addresseeGenderOverride }) {
+async function optimizeDraft({
+  text,
+  mode = "optimize",
+  previousRewrittenText,
+  addresseeGenderOverride,
+  ticketContext = null,
+  composerKind = "public_reply"
+}) {
   const analysis = analyzeDraft(text || "", RISK_MARKERS);
-  const localResult = tryLocalOptimize(text || "", RISK_MARKERS);
+  const kind = composerKind || "public_reply";
+  const isNoteLike = kind === "internal_note" || kind === "side_conversation" || mode === "suggest_note";
+  const hasTicketContext = hasUsableTicketContext(ticketContext);
+  const draftIsVagueNote = isVagueInternalNote(text || "");
+
+  if (isNoteLike && !hasTicketContext && (mode === "suggest_note" || draftIsVagueNote || !String(text || "").trim())) {
+    const error = new Error(
+      "No usable ticket context. Open the side conversation (and main thread), then use Suggest note / Polish again so we can name which request was sent."
+    );
+    error.code = "CONTEXT_REQUIRED";
+    throw error;
+  }
+
+  const needsContextAwarePolish =
+    hasTicketContext ||
+    isNoteLike;
+
+  // Local shortcuts are fine for simple public replies, but internal notes /
+  // side conversations must see ticket context or they stay uselessly vague.
+  const localResult = needsContextAwarePolish ? null : tryLocalOptimize(text || "", RISK_MARKERS);
 
   if (localResult) {
     await recordUsage({ provider: "local", usedLlm: false });
@@ -193,7 +220,9 @@ async function optimizeDraft({ text, mode = "optimize", previousRewrittenText, a
     operatorRegion,
     previousRewrittenText,
     addresseeGenderOverride,
-    teamCorrections
+    teamCorrections,
+    ticketContext,
+    composerKind: mode === "suggest_note" ? "internal_note" : kind
   });
 
   let providerResult;
@@ -221,6 +250,16 @@ async function optimizeDraft({ text, mode = "optimize", previousRewrittenText, a
         `Hebrew addressee gender changed from ${genderChange.originalGender} to ${genderChange.rewrittenGender}. Please rewrite again while preserving the customer's gender.`
       );
     }
+  }
+
+  const rewrittenText = providerResult.parsed.rewrittenText || "";
+  if (isNoteLike && hasTicketContext && isVagueInternalNote(rewrittenText)) {
+    await releaseLlmBudget(reservation.reservationId);
+    const error = new Error(
+      "Note still too vague (says a request was sent but not which). Open the hotel side conversation fully and try Suggest note again."
+    );
+    error.code = "NOTE_TOO_VAGUE";
+    throw error;
   }
 
   const estimatedCostUsd = estimateCost(providerResult.model, providerResult.usage);

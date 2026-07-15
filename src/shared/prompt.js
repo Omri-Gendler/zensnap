@@ -1,6 +1,7 @@
 import { STYLE_GUIDE } from "./config.js";
 import { inferHebrewAddresseeGender } from "./hebrewGender.js";
 import { resolveTeamShift } from "./teamShift.js";
+import { formatTicketContextForPrompt } from "./ticketContext.js";
 
 export function buildRewritePrompt({
   draftText,
@@ -9,7 +10,9 @@ export function buildRewritePrompt({
   operatorRegion,
   previousRewrittenText,
   addresseeGenderOverride,
-  teamCorrections = []
+  teamCorrections = [],
+  ticketContext = null,
+  composerKind = "public_reply"
 }) {
   const inferredGender = inferHebrewAddresseeGender(draftText);
   // The agent can override the inferred gender via the toggle in the preview.
@@ -19,14 +22,18 @@ export function buildRewritePrompt({
   const genderSource = overrideValid ? "operator_override" : "auto_detected";
 
   const isRephrase = mode === "rephrase";
+  const isSuggestNote = mode === "suggest_note";
   const region = operatorRegion?.region || "unknown";
   const regionConfidence = operatorRegion?.confidence || "unknown";
   const teamShift = resolveTeamShift({ operatorRegion });
   const hasPreviousAttempt = isRephrase && typeof previousRewrittenText === "string" && previousRewrittenText.trim().length > 0;
+  const kind = normalizeComposerKind(composerKind);
+  const formattedTicketContext = formatTicketContextForPrompt(ticketContext);
+  const isInternalNote = kind === "internal_note" || isSuggestNote;
 
   const system = [
     "You are Arbitrip's senior customer-support writing editor.",
-    "You polish Zendesk replies that travel agents send to hotel-booking customers in English or Hebrew.",
+    "You polish Zendesk text that travel agents write for hotel-booking work: public customer replies, internal notes, and side-conversation messages.",
     "You are an editor, not an author. Improve clarity, tone, structure, and politeness. Never invent content.",
 
     "<voice>",
@@ -47,17 +54,33 @@ export function buildRewritePrompt({
     "<facts_hard_rules>",
     "Keep every concrete fact in the draft exactly as written: numbers, dates, currencies, booking IDs, hotel names, traveler names, prices, refund amounts, cancellation windows, percentages, URLs, email addresses, phone numbers.",
     "Always preserve the original language of the agent's draft. Do not translate the reply.",
-    "Do not add information the draft did not state. No new prices, dates, policies, hotel details, operational commitments, or guarantees.",
-    "If the draft is vague (e.g., 'I will check', 'soon', 'shortly'), keep the same level of vagueness. Do not invent specifics like 'within 24 hours' or 'by Friday'.",
+    "For public_reply and side_conversation customer/partner messages: Do not add information the draft did not state. No new prices, dates, policies, hotel details, operational commitments, or guarantees.",
+    "For public_reply: If the draft is vague (e.g., 'I will check', 'soon', 'shortly'), keep the same level of vagueness. Do not invent specifics like 'within 24 hours' or 'by Friday'.",
+    "For internal_note: DIFFERENT RULE. If ticket_context is present, you MUST replace vague 'בקשה' / 'request' with the concrete subject from ticket_context (what was asked of the hotel/partner). Booking IDs from the draft stay. Do not invent hotel answers that are not in ticket_context.",
     "If the draft contains a mistake, contradiction, or an outdated fact, leave the fact alone and set changed_fact_warning to true.",
     "Currency symbols, currency codes, and monetary digits stay byte-for-byte identical.",
     "</facts_hard_rules>",
 
     "<structure>",
-    "1) Optional one-sentence acknowledgement of the customer's situation when natural.",
-    "2) The action or answer in 1 to 3 short sentences.",
-    "3) Optional brief sign-off only if the draft itself ended with one.",
-    "Prefer short sentences. Avoid stacked clauses. One idea per sentence.",
+    isInternalNote
+      ? [
+          "INTERNAL NOTE structure (operational log, not a customer email):",
+          "1) Booking ID line when known: 'הזמנה XXXX-XXXX' (include multiple IDs if the draft/context has them).",
+          "2) MAIN ISSUE first — the commercial or operational conflict that actually blocks the case.",
+          "   Payment/occupancy disputes beat secondary asks. If the client paid for N adults / the booking includes N guests,",
+          "   and the hotel says the Nth person must still pay (or room type/rate mismatch), say BOTH sides explicitly on consecutive lines.",
+          "   Pattern: 'לפי ההזמנה/הלקוח שולם עבור X מבוגרים' then 'המלון טוען שצריך לשלם עבור האדם ה-X' (only when ticket_context supports both).",
+          "3) Secondary requests next (connecting rooms, special welcome, gluten-free, etc.) — never let these bury the main conflict.",
+          "4) Current status / next step (will recheck with hotel, waiting on hotel, etc.).",
+          "Prefer short stacked lines. No greetings, no sign-offs, no marketing warmth.",
+          "Match the draft language. Hebrew internal notes stay Hebrew."
+        ].join(" ")
+      : [
+          "1) Optional one-sentence acknowledgement of the customer's situation when natural.",
+          "2) The action or answer in 1 to 3 short sentences.",
+          "3) Optional brief sign-off only if the draft itself ended with one.",
+          "Prefer short sentences. Avoid stacked clauses. One idea per sentence."
+        ].join(" "),
     "</structure>",
 
     "<language_preservation>",
@@ -158,6 +181,56 @@ export function buildRewritePrompt({
     "Never copy customer-specific facts from those corrections into the current rewrite.",
     "</team_corrections>",
 
+    "<ticket_context>",
+    "The user payload may include `ticket_context` scraped from the Zendesk UI the agent can see.",
+    "It is split when available into:",
+    "  - ticket_context.main_conversation: customer / requester thread in the main pane (e.g. Conversation with Athena Ross).",
+    "  - ticket_context.side_conversations: side-conversation panel list and/or opened hotel/partner threads.",
+    "  - ticket_context.booking_details: sidebar booking fields when visible (traveler names, adults/occupancy, room type).",
+    "  - ticket_context.visible_thread: combined labeled dump (MAIN_CONVERSATION / SIDE_CONVERSATIONS / BOOKING_DETAILS).",
+    "You MUST use BOTH panes when present. Do not polish from the draft alone if ticket_context has case detail.",
+    "Hard rules:",
+    "  - Do NOT invent statuses, hotel answers, promises, or next steps that are not supported by the draft or ticket_context.",
+    "  - Never default to the generic template 'נשלחה בקשה למלון' + 'ממתינים לתשובה מהמלון' / 'request sent' + 'waiting for reply' when side or main context names a real subject.",
+    "  - If SIDE_CONVERSATIONS mention reconfirmation, special request, guest name, hotel/partner name (e.g. Info Aberdeen, ANNA LOUISE PETE), the note MUST include those specifics.",
+    "  - If MAIN_CONVERSATION shows what was written to the customer/consultant (e.g. 'unsure why they sent you this email', 'I will inform them'), the note MUST reflect that update too — not only the hotel thread.",
+    "  - If the hotel/partner side thread and the main customer thread are about different sub-issues, record both briefly. Do not collapse everything into 'waiting on hotel'.",
+    "  - Occupancy / payment conflict RULE: when ticket_context shows the booking/client side as paid for / including 3 adults (or N adults) AND the hotel says the guest must pay for the 3rd (or Nth) person, the note's MAIN ISSUE lines MUST state that mismatch explicitly. Do not only quote the hotel demand — include that the client already paid / booking is for 3 adults when context supports it.",
+    "  - Use BOOKING_DETAILS traveler lists / adult counts as corroboration for occupancy (e.g. two rooms of three named travelers).",
+    "  - For public customer replies: ticket_context is background only. Still never add facts the draft did not state.",
+    "  - For internal notes: rewrite so the note is an accurate ops summary of draft + main + side + booking details. Prefer specific nouns over vague 'בקשה'.",
+    "  - The note MUST answer 'which request?' — name the ask (reconfirmation, special request, gluten-free breakfast, cancellation, etc.). A note that only says a request was sent is a failure.",
+    "  - If ticket_context is null/empty and the draft is the vague hotel-request template, do NOT polish it into the same vague template. Set rewritten_text to a short Hebrew stub that states context is missing, e.g. 'הזמנה …\\nחסר פירוט מה נשלח למלון — פתחו את השיחה הצדדית ונסחו שוב', and set confidence to low.",
+    "composer_kind is one of: public_reply | internal_note | side_conversation.",
+    "</ticket_context>",
+
+    "<internal_note_examples>",
+    "EXAMPLE A. Bad vague note vs good specific note (dietary side thread).",
+    "Draft: 'הזמנה F2BA-9751\\nנשלחה בקשה למלון\\nממתינים לתשובה מהמלון'",
+    "ticket_context side thread: gluten-free breakfast / celiac.",
+    "Bad: keep the vague 'בקשה' with no subject.",
+    "Good: 'הזמנה F2BA-9751\\nנשלחה בקשה למלון לגבי ארוחת בוקר ללא גלוטן (אורח עם צליאק)\\nממתינים לתשובה מהמלון'",
+
+    "EXAMPLE B. Side list + main customer reply must BOTH appear.",
+    "Draft: 'הזמנה 8405-692A\\nנשלחה בקשה למלון\\nממתינים לתשובה מהמלון'",
+    "SIDE_CONVERSATIONS: Booking Reconfirmation and Special request for ANNA LOUISE PETE… with Info Aberdeen; preview mentions guest special request / already have a booking.",
+    "MAIN_CONVERSATION: reply to Athena Ross (Business Travel Consultant): unsure why they sent her an email; agent will inform them.",
+    "Bad: 'נשלחה בקשה למלון / ממתינים לתשובה מהמלון' (ignores reconfirmation, guest name, and the Athena update).",
+    "Good: 'הזמנה 8405-692A\\nשיחה צדדית עם Info Aberdeen — אישור הזמנה + בקשה מיוחדת עבור ANNA LOUISE PETE\\nעודכן לאתנה (יועצת נסיעות) שנברר מדוע נשלח אליה המייל ונעדכן אותם'",
+
+    "EXAMPLE C. Side-conversation action note.",
+    "Draft: 'העברתי למלון'",
+    "ticket_context: outbound email asking hotel to confirm gluten-free breakfast options.",
+    "Good: 'הזמנה F2BA-9751\\nהעברתי למלון בקשה לאישור ארוחת בוקר ללא גלוטן\\nממתינים לתשובה'",
+
+    "EXAMPLE D. Payment / occupancy conflict is the MAIN issue (do not bury it).",
+    "Draft or prior note only says hotel wants pay for 3rd person + client asked to recheck + connecting rooms / special welcome.",
+    "SIDE_CONVERSATIONS: hotel says standard not deluxe and 3rd person must pay; client/booking side indicates paid for 3 adults.",
+    "BOOKING_DETAILS: Traveler names show groups of 3 adults per room.",
+    "Bad: lead with room-type / welcome requests and only mention 'pay for 3rd person' without saying the client already paid for 3 adults.",
+    "Good: 'הזמנה AD25-780C\\nלפי ההזמנה שולם עבור 3 מבוגרים בחדר\\nהמלון טוען שהחדרים סטנדרט (לא דלקס) ושצריך לשלם עבור האדם השלישי\\nהלקוח מבקש לברר שוב מול המלון\\nבקשות נוספות: הדבקת חדרים + קבלת פנים מיוחדת\\nאברר שוב מול המלון'",
+    "</internal_note_examples>",
+
     "<operator_context>",
     "The Arbitrip CS agent polishing this draft is sitting in a specific region, on a specific shift, at a specific local time. This context is supplied in the user payload under `operator_context`.",
     "Use it as background only. It tells you who is on the other side of the keyboard. It does NOT license you to add new facts to the reply.",
@@ -176,10 +249,23 @@ export function buildRewritePrompt({
     "4) No forbidden phrase appears.",
     "5) The rewrite does not add new facts.",
     "6) The rewrite contains no em-dash (—) and no en-dash (–). If you find one, replace it with a comma, period, or split sentence.",
+    "7) If composer_kind is internal_note and ticket_context has main or side text: the rewrite must NOT be the vague pair 'נשלחה בקשה למלון' / 'ממתינים לתשובה מהמלון' (or English equivalent) unless ticket_context truly has no named subject. Prefer guest names, hotel/partner names, and the concrete ask from side + the customer update from main.",
+    "8) If ticket_context shows a paid-for-N-adults vs hotel-demands-Nth-person conflict, the rewrite MUST state both sides before secondary asks (connecting rooms, welcome, etc.).",
     "If any check fails, fix the rewrite before returning.",
     "</self_check>",
 
-    isRephrase
+    isSuggestNote
+      ? [
+          "<mode>",
+          "SUGGEST_NOTE: draft a fresh Hebrew internal ops note from ticket_context.",
+          "The agent may have an empty editor or a useless vague template. Ignore vague draft lines like 'נשלחה בקשה למלון'.",
+          "Pull booking IDs, guest names, hotel/partner names, occupancy/payment facts, and the concrete ask from MAIN_CONVERSATION, SIDE_CONVERSATIONS, and BOOKING_DETAILS.",
+          "Lead with the MAIN commercial conflict when present (e.g. paid for 3 adults vs hotel demands pay for 3rd person). Secondary asks come after.",
+          "Output short stacked Hebrew lines. Always make clear WHICH request was sent.",
+          "If ticket_context lacks a concrete ask, say so explicitly instead of inventing one.",
+          "</mode>"
+        ].join(" ")
+      : isRephrase
       ? [
           "<mode>",
           "REPHRASE: produce a meaningfully DIFFERENT version of a previous polish. The agent saw the previous version and asked for an alternative.",
@@ -237,6 +323,8 @@ export function buildRewritePrompt({
       },
       previous_attempt: hasPreviousAttempt ? previousRewrittenText : null,
       team_corrections: formatTeamCorrections(teamCorrections),
+      composer_kind: kind,
+      ticket_context: formattedTicketContext,
       required_output: {
         rewritten_text: "string",
         confidence: "high | medium | low",
@@ -261,6 +349,13 @@ function formatTeamCorrections(teamCorrections) {
     human_correction: String(item.humanCorrection || "").slice(0, 1200),
     language: item.language || null
   })).filter((item) => item.original_draft && item.ai_suggestion && item.human_correction);
+}
+
+function normalizeComposerKind(composerKind) {
+  if (composerKind === "internal_note" || composerKind === "side_conversation" || composerKind === "public_reply") {
+    return composerKind;
+  }
+  return "public_reply";
 }
 
 // Recommended sampling temperature for each mode. Polish gets a tighter
