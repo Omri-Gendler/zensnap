@@ -26,15 +26,19 @@
   "content_scripts": [
     {
       "matches": ["https://arbitrip-support.zendesk.com/*"],
-      "js": ["src/content/content.js"],
+      "js": ["src/content/content-loader.js"],
       "css": ["src/content/content.css"],
-      "type": "module",
       "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["assets/icons/icon-48.png"],
+      "resources": [
+        "assets/icons/icon-48.png",
+        "src/content/content.js",
+        "src/shared/zendeskSafety.js",
+        "src/shared/ticketContext.js"
+      ],
       "matches": ["https://arbitrip-support.zendesk.com/*"]
     }
   ],
