@@ -82,6 +82,20 @@ ANTHROPIC_API_KEY=... TEAM_PASSWORD=... npm run encrypt:team-key
 Paste the JSON output into the `TEAM_CREDENTIAL` constant. Do not commit a real
 production credential.
 
+## Shared corrections (Render)
+
+When an agent edits the AI preview before Apply, that correction is saved to a
+shared backend so teammates' future polishes can learn from it.
+
+See [`backend/README.md`](backend/README.md) for local setup and Render deploy.
+After deploy, put the service URL and `TEAM_API_KEY` into:
+
+```js
+// src/shared/config.js
+CORRECTIONS_API_BASE_URL
+CORRECTIONS_API_KEY
+```
+
 ## Verify
 
 From the repository root:

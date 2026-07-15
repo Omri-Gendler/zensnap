@@ -2,7 +2,15 @@ import { STYLE_GUIDE } from "./config.js";
 import { inferHebrewAddresseeGender } from "./hebrewGender.js";
 import { resolveTeamShift } from "./teamShift.js";
 
-export function buildRewritePrompt({ draftText, mode, riskFlags, operatorRegion, previousRewrittenText, addresseeGenderOverride }) {
+export function buildRewritePrompt({
+  draftText,
+  mode,
+  riskFlags,
+  operatorRegion,
+  previousRewrittenText,
+  addresseeGenderOverride,
+  teamCorrections = []
+}) {
   const inferredGender = inferHebrewAddresseeGender(draftText);
   // The agent can override the inferred gender via the toggle in the preview.
   // Their explicit choice takes precedence; null/undefined falls back to auto.
@@ -144,6 +152,12 @@ export function buildRewritePrompt({ draftText, mode, riskFlags, operatorRegion,
 
     "</examples>",
 
+    "<team_corrections>",
+    "When present in the user payload, `team_corrections` are real edits teammates made to prior AI drafts before sending.",
+    "Treat them as preferred style examples for similar drafts. Prefer their phrasing patterns over the default examples when relevant.",
+    "Never copy customer-specific facts from those corrections into the current rewrite.",
+    "</team_corrections>",
+
     "<operator_context>",
     "The Arbitrip CS agent polishing this draft is sitting in a specific region, on a specific shift, at a specific local time. This context is supplied in the user payload under `operator_context`.",
     "Use it as background only. It tells you who is on the other side of the keyboard. It does NOT license you to add new facts to the reply.",
@@ -222,6 +236,7 @@ export function buildRewritePrompt({ draftText, mode, riskFlags, operatorRegion,
         label: teamShift.label
       },
       previous_attempt: hasPreviousAttempt ? previousRewrittenText : null,
+      team_corrections: formatTeamCorrections(teamCorrections),
       required_output: {
         rewritten_text: "string",
         confidence: "high | medium | low",
@@ -233,6 +248,19 @@ export function buildRewritePrompt({ draftText, mode, riskFlags, operatorRegion,
       }
     })
   };
+}
+
+function formatTeamCorrections(teamCorrections) {
+  if (!Array.isArray(teamCorrections) || teamCorrections.length === 0) {
+    return [];
+  }
+
+  return teamCorrections.slice(0, 12).map((item) => ({
+    original_draft: String(item.originalDraft || "").slice(0, 1200),
+    ai_suggestion: String(item.aiSuggestion || "").slice(0, 1200),
+    human_correction: String(item.humanCorrection || "").slice(0, 1200),
+    language: item.language || null
+  })).filter((item) => item.original_draft && item.ai_suggestion && item.human_correction);
 }
 
 // Recommended sampling temperature for each mode. Polish gets a tighter
@@ -260,6 +288,7 @@ export function parseProviderJson(text) {
     confidence: parsed.confidence || "medium",
     riskFlags: Array.isArray(parsed.risk_flags) ? parsed.risk_flags : [],
     changedFactWarning: Boolean(parsed.changed_fact_warning),
+    originalLanguage: parsed.original_language || null,
     summary: parsed.summary || "Rewritten with provider.",
     usedLlm: true
   };

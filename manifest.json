@@ -7,7 +7,8 @@
   "host_permissions": [
     "https://arbitrip-support.zendesk.com/*",
     "https://api.anthropic.com/*",
-    "https://ipapi.co/*"
+    "https://ipapi.co/*",
+    "https://*.onrender.com/*"
   ],
   "background": {
     "service_worker": "src/background/background.js",
@@ -20,7 +21,7 @@
     "128": "assets/icons/icon-128.png"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://api.anthropic.com https://ipapi.co"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://api.anthropic.com https://ipapi.co https://*.onrender.com"
   },
   "content_scripts": [
     {

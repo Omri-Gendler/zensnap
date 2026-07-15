@@ -1,6 +1,11 @@
 export const ZENDESK_ORIGIN = "https://arbitrip-support.zendesk.com";
 export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-4-7";
 
+// Shared corrections API (Render). Replace both values after deploy.
+// TEAM_API_KEY is shown in the Render dashboard → Environment.
+export const CORRECTIONS_API_BASE_URL = "https://YOUR-SERVICE.onrender.com";
+export const CORRECTIONS_API_KEY = "REPLACE_WITH_RENDER_TEAM_API_KEY";
+
 export const DEFAULT_SETTINGS = {
   anthropicModel: DEFAULT_ANTHROPIC_MODEL,
   previewAlways: true,

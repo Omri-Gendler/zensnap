@@ -1156,17 +1156,47 @@ function applyPendingRewrite(text) {
   applyInFlight = true;
   try {
     const appliedText = text || pendingRewrite.rewrittenText;
+    const aiSuggestion = pendingRewrite.rewrittenText || "";
+    const originalDraft = lastOriginalText || "";
     setEditorText(activeEditor, appliedText);
     editorPolishState.set(activeEditor, {
       appliedText,
       appliedAt: Date.now()
     });
+
+    // If the agent edited the AI preview before applying, share that correction
+    // with the team so future polishes can learn from it.
+    maybeSaveTeamCorrection({
+      originalDraft,
+      aiSuggestion,
+      humanCorrection: appliedText,
+      language: pendingRewrite.originalLanguage || null
+    });
+
     pendingRewrite = null;
     closePreview();
     setStatus("Applied", "applied");
   } finally {
     applyInFlight = false;
   }
+}
+
+function maybeSaveTeamCorrection({ originalDraft, aiSuggestion, humanCorrection, language }) {
+  const suggestion = String(aiSuggestion || "").trim();
+  const correction = String(humanCorrection || "").trim();
+  if (!suggestion || !correction || suggestion === correction) {
+    return;
+  }
+
+  chrome.runtime.sendMessage({
+    type: "SAVE_CORRECTION",
+    originalDraft,
+    aiSuggestion: suggestion,
+    humanCorrection: correction,
+    language
+  }).catch(() => {
+    // Best-effort: never block apply if the corrections sync fails.
+  });
 }
 
 function handleDocumentKeydownForSendGate(event) {

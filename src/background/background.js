@@ -5,6 +5,7 @@ import {
   extractAnthropicText
 } from "../shared/anthropicClient.js";
 import { decryptTeamCredential } from "../shared/encryptedCredential.js";
+import { fetchRecentCorrections, saveCorrection } from "../shared/correctionsClient.js";
 import { detectHebrewAddresseeGenderChange } from "../shared/hebrewGender.js";
 import { degradeLocally, tryLocalOptimize } from "../shared/localOptimizer.js";
 import { selectClaudeModelForDraft } from "../shared/modelRouting.js";
@@ -98,6 +99,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message?.type === "SAVE_CORRECTION") {
+    saveCorrection({
+      originalDraft: message.originalDraft,
+      aiSuggestion: message.aiSuggestion,
+      humanCorrection: message.humanCorrection,
+      language: message.language,
+      operatorLabel: message.operatorLabel
+    })
+      .then((result) => sendResponse({ ok: Boolean(result?.ok), result }))
+      .catch((error) => sendResponse({ ok: false, error: error.message || "Save correction failed." }));
+    return true;
+  }
+
   return false;
 });
 
@@ -163,13 +177,23 @@ async function optimizeDraft({ text, mode = "optimize", previousRewrittenText, a
     operatorRegion = null;
   }
 
+  // Team corrections are optional learning examples from colleagues.
+  // Fail-soft: never block polish if the API is down or unconfigured.
+  let teamCorrections = [];
+  try {
+    teamCorrections = await fetchRecentCorrections(12);
+  } catch {
+    teamCorrections = [];
+  }
+
   const prompt = buildRewritePrompt({
     draftText: text || "",
     mode,
     riskFlags: analysis.riskFlags,
     operatorRegion,
     previousRewrittenText,
-    addresseeGenderOverride
+    addresseeGenderOverride,
+    teamCorrections
   });
 
   let providerResult;
