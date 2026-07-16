@@ -1,0 +1,240 @@
+#zensnap-floating-bar.zs-bar {
+  --zs-panel: #0d1e1c;
+  --zs-border: #162a27;
+  --zs-teal: #1eb2a6;
+  --zs-text: #e8f3f1;
+  --zs-muted: #8aa8a3;
+
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 2147483646;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 2px 6px 2px 4px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--zs-panel);
+  border: 1px solid var(--zs-border);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(30, 178, 166, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  font-family: 'Segoe UI', 'SF Pro Display', system-ui, -apple-system, sans-serif;
+  color: var(--zs-text);
+  user-select: none;
+  transition: box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
+}
+
+#zensnap-floating-bar.zs-bar--dragging {
+  opacity: 0.92;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(30, 178, 166, 0.2);
+}
+
+#zensnap-floating-bar .zs-bar__handle {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 22px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #5f7a75;
+  font-size: 10px;
+  letter-spacing: -2px;
+  cursor: grab;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+#zensnap-floating-bar .zs-bar__handle:hover {
+  color: var(--zs-text);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+#zensnap-floating-bar .zs-bar__handle:active {
+  cursor: grabbing;
+}
+
+#zensnap-floating-bar .zs-bar__logo {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: linear-gradient(145deg, var(--zs-teal), #148f86);
+  color: #04110f;
+  font-size: 9px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(30, 178, 166, 0.28);
+}
+
+#zensnap-floating-bar .zs-bar__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--zs-text);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease,
+    transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+#zensnap-floating-bar .zs-bar__btn:hover:not(:disabled) {
+  transform: translateY(-0.5px);
+}
+
+#zensnap-floating-bar .zs-bar__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#zensnap-floating-bar .zs-bar__btn--status {
+  color: #ff8a8a;
+  border-color: rgba(255, 107, 107, 0.25);
+  background: rgba(255, 107, 107, 0.08);
+}
+
+#zensnap-floating-bar .zs-bar__btn--ready {
+  color: #5dffa8;
+  border-color: rgba(93, 255, 168, 0.28);
+  background: rgba(93, 255, 168, 0.1);
+}
+
+#zensnap-floating-bar .zs-bar__btn--primary {
+  background: var(--zs-teal);
+  color: #04110f;
+  box-shadow: 0 3px 8px rgba(30, 178, 166, 0.25);
+}
+
+#zensnap-floating-bar .zs-bar__btn--primary:hover {
+  background: #27c7ba;
+}
+
+#zensnap-floating-bar .zs-bar__btn--ghost {
+  color: var(--zs-muted);
+  border-color: var(--zs-border);
+}
+
+#zensnap-floating-bar .zs-bar__btn--ghost:hover:not(:disabled) {
+  color: var(--zs-text);
+  border-color: #23403c;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+#zensnap-floating-bar .zs-bar__btn--learn {
+  color: #f5d76e;
+  border-color: rgba(245, 215, 110, 0.35);
+  background: rgba(245, 215, 110, 0.08);
+  font-size: 10px;
+  padding: 0 7px;
+}
+
+#zensnap-floating-bar .zs-bar__btn--learn:hover:not(:disabled) {
+  color: #ffe9a0;
+  border-color: rgba(245, 215, 110, 0.55);
+  background: rgba(245, 215, 110, 0.14);
+}
+
+#zensnap-floating-bar .zs-bar__btn--good {
+  color: #5dffa8;
+  border-color: rgba(93, 255, 168, 0.35);
+  background: rgba(93, 255, 168, 0.1);
+  font-size: 10px;
+  padding: 0 7px;
+  min-width: 40px;
+  justify-content: center;
+}
+
+#zensnap-floating-bar .zs-bar__btn--good:hover:not(:disabled) {
+  color: #9dffc8;
+  border-color: rgba(93, 255, 168, 0.55);
+  background: rgba(93, 255, 168, 0.18);
+}
+
+#zensnap-floating-bar .zs-bar__btn--bad {
+  color: #ff8a8a;
+  border-color: rgba(255, 107, 107, 0.35);
+  background: rgba(255, 107, 107, 0.1);
+  font-size: 10px;
+  padding: 0 7px;
+  min-width: 40px;
+  justify-content: center;
+}
+
+#zensnap-floating-bar .zs-bar__btn--bad:hover:not(:disabled) {
+  color: #ffb0b0;
+  border-color: rgba(255, 107, 107, 0.55);
+  background: rgba(255, 107, 107, 0.18);
+}
+
+#zensnap-floating-bar .zs-bar__btn--flash {
+  box-shadow: 0 0 0 2px rgba(30, 178, 166, 0.28);
+}
+
+#zensnap-floating-bar .zs-bar__btn--pulse {
+  animation: zs-bar-pulse 0.45s ease;
+}
+
+#zensnap-floating-bar .zs-bar__dot,
+#zensnap-floating-bar .zs-bar__spark {
+  font-size: 8px;
+  line-height: 1;
+}
+
+@keyframes zs-bar-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+#zensnap-toast.zs-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 56px;
+  z-index: 2147483647;
+  transform: translateX(-50%) translateY(8px);
+  opacity: 0;
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #0d1e1c;
+  border: 1px solid #162a27;
+  color: #e8f3f1;
+  font-family: 'Segoe UI', 'SF Pro Display', system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+#zensnap-toast.zs-toast--show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+#zensnap-toast.zs-toast--warn {
+  border-color: rgba(255, 138, 101, 0.45);
+  color: #ffd7c8;
+}
+
+#zensnap-toast.zs-toast--ok {
+  border-color: rgba(30, 178, 166, 0.45);
+}

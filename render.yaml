@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: zensnap-learning
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: "true"
+    startCommand: node index.mjs
+    envVars:
+      - key: LEARNING_SECRET
+        value: arbitrip-zensnap-learn
+      - key: MAX_LEARNED
+        value: "50"

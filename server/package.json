@@ -1,0 +1,14 @@
+{
+  "name": "zensnap-learning-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared Save Correction / Good-Bad learning store for Zensnap",
+  "scripts": {
+    "start": "node index.mjs",
+    "dev": "node --watch index.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
